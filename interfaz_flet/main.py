@@ -1,10 +1,16 @@
+import os
+import flet as ft
 from funciones import *
 import controlador
 
 colores = aj.COLORES
 
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+
+
 def main(page: ft.Page):
     page.title = "Invernadero inteligente - Panel de control"
+    page.window.icon = os.path.join(ASSETS, "icon.ico")
     page.theme_mode = ft.ThemeMode.DARK
     page.theme = ft.Theme(font_family=aj.FUENTE)
     page.bgcolor = colores["fondo"]
@@ -42,7 +48,7 @@ def main(page: ft.Page):
         )
     )
 
-    # Con la interfaz ya en pantalla, conectar con el ESP32 por MQTT
     controlador.iniciar(page)
 
-ft.run(main)
+
+ft.run(main, assets_dir="assets")

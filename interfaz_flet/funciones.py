@@ -168,12 +168,15 @@ def crear_monitor():
     # (3) Registro de eventos
     tabla_ev = tabla(["Fecha y hora", "Evento", "Valor"])
     ui["tabla_eventos"] = tabla_ev.controls[0]   # el DataTable
+    ui["tabla_eventos"].column_spacing = 500
     eventos = caja("Registro de eventos", tabla_ev, expand=1)
+
+    eventos.width = 1500
 
     columna_izquierda = ft.Column(controls=[fila_tarjetas, grafica, eventos],
                                   spacing=10, expand=True)
 
-    #--------------------Menu de configuraciones--------------------------
+    #Menu de configuraciones
 
     ANCHO = 320
     ANCHO_BOTON = 40
@@ -216,7 +219,6 @@ def crear_monitor():
         animate=ft.Animation(300, ft.AnimationCurve.EASE_IN_OUT),
         padding=ft.Padding.only(top=15),
     )
-    #-----------------------------------------------------------------------
 
     return ft.Row(
         controls=[columna_izquierda,
@@ -245,7 +247,6 @@ def tarjeta_resumen(titulo):
 
 
 def crear_historial():
-    # filtros
     dd_var = dropdown("Variable", aj.VARIABLES, 245)
     dd_rango = dropdown("Rango", aj.RANGOS_HISTORIAL, 160)
     filtros = caja(
@@ -253,26 +254,39 @@ def crear_historial():
         ft.Row(controls=[dd_var, dd_rango, ft.Container(expand=True)], spacing=10),
     )
 
-    # Resumen
     c_min, v_min = tarjeta_resumen("Mínimo")
     c_max, v_max = tarjeta_resumen("Máximo")
     c_prom, v_prom = tarjeta_resumen("Promedio")
-    resumen = ft.Row(controls=[c_min, c_max, c_prom], spacing=10)
+    resumen = ft.Column(
+        controls=[c_min, c_max, c_prom],
+        spacing=10,
+        width=220,   
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
 
-    # Grafica del historial
+    # Gráfica historial
     graf = dibujar_graficas()
-    grafica = caja("Gráfica del historial", graf, expand=3)
+    grafica = caja("Gráfica del historial", graf, expand=True)
+
+    fila_grafica = ft.Row(
+        controls=[grafica, resumen],
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+        expand=3,
+    )
 
     # Tabla de lecturas
     tabla_h = tabla(aj.COLUMNAS_HISTORIAL)
-    lecturas = caja("Lecturas registradas", tabla_h, expand=1)
+    tabla_h.horizontal_alignment = ft.CrossAxisAlignment.STRETCH   
+    lecturas = caja("Lecturas registradas", tabla_h, expand=2) 
 
     ui.update(hist_var=dd_var, hist_rango=dd_rango, hist_graf=graf,
               hist_tabla=tabla_h.controls[0],
               hist_min=v_min, hist_max=v_max, hist_prom=v_prom)
 
     return ft.Column(
-        controls=[filtros, resumen, grafica, lecturas],
+        controls=[filtros, fila_grafica, lecturas],
         spacing=10,
         expand=True,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH, 
     )
