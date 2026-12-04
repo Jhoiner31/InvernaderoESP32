@@ -5,6 +5,11 @@ from componentes import caja, dibujar_graficas, TarjetaSensor, dropdown, tabla
 
 colores = aj.COLORES
 
+# Referencias a los controles que el controlador necesita actualizar.
+# Se llena cuando se construye la interfaz (crear_*).
+ui = {}
+
+
 def evaluar_estado(variable, valor, umbrales):
     if variable == "temp":
         if valor > aj.CRIT_TEMP:
@@ -32,6 +37,7 @@ def evaluar_estado(variable, valor, umbrales):
         return "aviso"
     return "ok"
 
+
 def indicador(texto, color=None):
     """Circulo de color (LED) + texto."""
     return ft.Row(
@@ -44,17 +50,24 @@ def indicador(texto, color=None):
         tight=True,   # la fila ocupa solo lo necesario, no todo el ancho
     )
 
+
 def crear_barra_superior():
+    broker = indicador("Broker MQTT: conectando...")
+    esp = indicador("ESP32: esperando datos")
+    reloj = ft.Text("00/00/0000  00:00:00", size=15, color=colores["texto"])
+    modos = dropdown("Modos", aj.MODOS, 180)
+    ui.update(broker=broker, esp=esp, reloj=reloj, modo=modos)
+
     return ft.Container(
         content=ft.Row(
             controls=[
                 ft.Text("Invernadero inteligente", size=20, weight=ft.FontWeight.BOLD,
                         color=colores["texto"]),
-                indicador("Broker MQTT: conectado", colores["ok"]),
-                indicador("ESP32: esperando datos"),
+                broker,
+                esp,
                 ft.Container(expand=True),   # "resorte": empuja lo siguiente a la derecha
-                ft.Text("00/00/0000  00:00:00", size=15, color=colores["texto"]),   # reloj
-                dropdown("Modos", aj.MODOS, 180),
+                reloj,
+                modos,
             ],
             spacing=20,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -64,69 +77,67 @@ def crear_barra_superior():
         padding=ft.Padding.symmetric(horizontal=16, vertical=10),
     )
 
+
 def crear_banner():
-    return ft.Container(
-        content=ft.Row(
-            controls=[
-                ft.Text("ALERTA: texto de ejemplo", size=15, weight=ft.FontWeight.BOLD,
-                        color="white"),
-                ft.Container(expand=True),
-                ft.TextButton(content="Cerrar", style=ft.ButtonStyle(color="white")),
-            ],
-        ),
+    texto = ft.Text("ALERTA", size=15, weight=ft.FontWeight.BOLD, color="white")
+    cerrar = ft.TextButton(content="Cerrar", style=ft.ButtonStyle(color="white"))
+    banner = ft.Container(
+        content=ft.Row(controls=[texto, ft.Container(expand=True), cerrar]),
         bgcolor=colores["crit"],
         padding=ft.Padding.symmetric(horizontal=16, vertical=6),
         visible=False,   # True-(Alerta encendida) False-(Alerta apagada)
     )
+    ui.update(banner=banner, banner_texto=texto, banner_cerrar=cerrar)
+    return banner
+
 
 def crear_actuadores():
     filas = []
-    for clave , etiqueta in aj.ACTUADORES:
+    switches = {}
+    for clave, etiqueta in aj.ACTUADORES:
+        # Arranca deshabilitado: el ESP32 empieza en modo auto
+        sw = ft.Switch(value=False, disabled=True, active_color=colores["ok"])
+        switches[clave] = sw
         filas.append(
             ft.Row(
-                controls = [
-                    indicador(etiqueta),
-                    ft.Container(expand=True),
-                    ft.Switch(value=False, disabled=True, active_color=colores["ok"]),
-                ],
+                controls=[indicador(etiqueta), ft.Container(expand=True), sw],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
         )
+    ui["switches"] = switches
     filas.append(ft.Text("Interruptores disponibles solo en modo manual",
                          size=11, color=colores["tenue"]))
     return caja("Actuadores", ft.Column(controls=filas, spacing=4))
 
+
 def crear_umbrales():
     controles = []
+    sliders, campos = {}, {}
     for clave, nombre, unidad, minimo, maximo in aj.UMBRALES_CAMPOS:
         valor = aj.UMBRALES_INICIALES[clave]
+        slider = ft.Slider(min=minimo, max=maximo, value=valor,
+                           divisions=maximo - minimo, expand=True,
+                           active_color=colores["acento"])
+        campo = ft.TextField(value=str(valor), width=64, text_align=ft.TextAlign.CENTER,
+                             text_size=13, dense=True, bgcolor=colores["fondo"],
+                             border_color=colores["borde"])
+        sliders[clave], campos[clave] = slider, campo
         controles.append(ft.Text(f"{nombre} ({unidad})", size=12, color=colores["texto"]))
-        controles.append(
-            ft.Row(
-                controls=[
-                    ft.Slider(min=minimo, max=maximo, value=valor,
-                              divisions=maximo - minimo, expand=True,
-                              active_color=colores["acento"]),
-                    ft.TextField(value=str(valor), width=64, text_align=ft.TextAlign.CENTER,
-                                 text_size=13, dense=True, bgcolor=colores["fondo"],
-                                 border_color=colores["borde"]),
-                ],
-                spacing=4,
-            )
-        )
-    controles.append(ft.Text("", size=11, color=colores["crit"]))   # mensaje de error (vacio)
-    controles.append(
-        ft.Row(controls=[ft.Button(content="Aplicar", bgcolor=colores["acento"],
-                                           color="white", expand=True)])
-    )
+        controles.append(ft.Row(controls=[slider, campo], spacing=4))
+
+    error = ft.Text("", size=11, color=colores["crit"])   # mensaje de error (vacio)
+    aplicar = ft.Button(content="Aplicar", bgcolor=colores["acento"],
+                        color="white", expand=True)
+    controles.append(error)
+    controles.append(ft.Row(controls=[aplicar]))
+    ui.update(sliders=sliders, campos=campos, error=error, aplicar=aplicar)
     return caja("Umbrales del modo automático", ft.Column(controls=controles, spacing=2))
+
 
 def crear_monitor():
     # (1) Fila de tarjetas
-    sensores = aj.SENSORES
     tarjetas_sensor = {}
-
-    for clave, titulo, unidad, maximo, decimales, estado in sensores:
+    for clave, titulo, unidad, maximo, decimales, estado in aj.SENSORES:
         tarjetas_sensor[clave] = TarjetaSensor(
             titulo=titulo,
             unidad=unidad,
@@ -135,62 +146,94 @@ def crear_monitor():
             estado=estado,
             expand=True,
         )
+    ui["tarjetas"] = tarjetas_sensor
 
-    tarjetas = dict(tarjetas_sensor)
-    tarjetas = list(tarjetas.values())
-
-    tarjetas = ft.Row(
-        controls=tarjetas,
-        spacing=10,
-    )
+    fila_tarjetas = ft.Row(controls=list(tarjetas_sensor.values()), spacing=10)
 
     # (2) Grafica con sus dos menus
+    dd_var = dropdown("Variable", aj.VARIABLES, 245)
+    dd_rango = dropdown("Rango", aj.RANGOS, 110)
+    graf = dibujar_graficas()
+    ui.update(dd_var=dd_var, dd_rango=dd_rango, graf_monitor=graf)
+
     grafica = caja(
         "Grafica en tiempo real",
         ft.Column(
-            controls = [
-                ft.Row(controls = [
-                    dropdown("Variable", aj.VARIABLES, 245),
-                    dropdown("Rango", aj.RANGOS, 110),
-                ]),
-                dibujar_graficas()
-            ],
-            expand = True,
+            controls=[ft.Row(controls=[dd_var, dd_rango]), graf],
+            expand=True,
         ),
-        expand = 3
+        expand=3
     )
 
     # (3) Registro de eventos
-    eventos = caja(
-        "Registro de eventos",
-        tabla(["Fecha y hora", "Evento", "Valor"]),
-        expand =1
-    )
+    tabla_ev = tabla(["Fecha y hora", "Evento", "Valor"])
+    ui["tabla_eventos"] = tabla_ev.controls[0]   # el DataTable
+    eventos = caja("Registro de eventos", tabla_ev, expand=1)
 
-    columna_izquierda = ft.Column(controls=[tarjetas, grafica, eventos],
+    columna_izquierda = ft.Column(controls=[fila_tarjetas, grafica, eventos],
                                   spacing=10, expand=True)
 
-    panel_derecho = ft.Container(
-        content = ft.Column(controls=[crear_actuadores(), crear_umbrales()], spacing=10, scroll=ft.ScrollMode.AUTO),
-        width = 330
+    #--------------------Menu de configuraciones--------------------------
+
+    ANCHO = 320
+    ANCHO_BOTON = 40
+    abierto = False
+
+    def alternar(e):
+        nonlocal abierto
+        abierto = not abierto
+        panel.width = ANCHO if abierto else 0
+        boton.width = 0 if abierto else ANCHO_BOTON
+
+    contenido_menu = ft.Container(
+        width=ANCHO,
+        padding=15,
+        content=ft.Column(
+            controls=[
+                ft.IconButton(icon=ft.Icons.CHEVRON_RIGHT, on_click=alternar),
+                crear_actuadores(),
+                crear_umbrales()
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.END,
+            scroll=ft.ScrollMode.AUTO
+        )
     )
 
+    panel = ft.Container(
+        width=0,
+        content=contenido_menu,
+        animate=ft.Animation(300, ft.AnimationCurve.EASE_IN_OUT),
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        bgcolor=colores["panel"],
+        border_radius=10
+    )
+
+    boton = ft.Container(
+        bgcolor=colores["fondo"],
+        width=ANCHO_BOTON,
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        content=ft.IconButton(icon=ft.Icons.SETTINGS, on_click=alternar),
+        animate=ft.Animation(300, ft.AnimationCurve.EASE_IN_OUT),
+        padding=ft.Padding.only(top=15),
+    )
+    #-----------------------------------------------------------------------
 
     return ft.Row(
-        controls=[columna_izquierda, panel_derecho],
+        controls=[columna_izquierda,
+                  ft.Row(controls=[panel, boton], spacing=0,
+                         vertical_alignment=ft.CrossAxisAlignment.START)],
         spacing=10,
         vertical_alignment=ft.CrossAxisAlignment.START,
         expand=True,
     )
 
+
 def tarjeta_resumen(titulo):
-    "Cuadro pequeño con un dato resumen (minimo, maximo, promedio)."
-    return ft.Container(
+    "Cuadro pequeño con un dato resumen. Devuelve (contenedor, texto_del_valor)."
+    valor = ft.Text("--", size=24, weight=ft.FontWeight.BOLD, color=colores["texto"])
+    cont = ft.Container(
         content=ft.Column(
-            controls=[
-                ft.Text(titulo, size=13, color=colores["tenue"]),
-                ft.Text("--", size=24, weight=ft.FontWeight.BOLD, color=colores["texto"]),
-            ],
+            controls=[ft.Text(titulo, size=13, color=colores["tenue"]), valor],
             spacing=4,
         ),
         bgcolor=colores["panel"],
@@ -198,36 +241,35 @@ def tarjeta_resumen(titulo):
         padding=12,
         expand=True,
     )
+    return cont, valor
+
 
 def crear_historial():
-    # filtros y botones
+    # filtros
+    dd_var = dropdown("Variable", aj.VARIABLES, 245)
+    dd_rango = dropdown("Rango", aj.RANGOS_HISTORIAL, 160)
     filtros = caja(
         "Filtros",
-        ft.Row(
-            controls=[
-                dropdown("Variable", aj.VARIABLES, 245),
-                dropdown("Rango", aj.RANGOS_HISTORIAL, 160),
-                ft.Container(expand=True), 
-            ],
-            spacing=10,
-        ),
+        ft.Row(controls=[dd_var, dd_rango, ft.Container(expand=True)], spacing=10),
     )
 
     # Resumen
-    resumen = ft.Row(
-        controls=[
-            tarjeta_resumen("Mínimo"),
-            tarjeta_resumen("Máximo"),
-            tarjeta_resumen("Promedio"),
-        ],
-        spacing=10,
-    )
+    c_min, v_min = tarjeta_resumen("Mínimo")
+    c_max, v_max = tarjeta_resumen("Máximo")
+    c_prom, v_prom = tarjeta_resumen("Promedio")
+    resumen = ft.Row(controls=[c_min, c_max, c_prom], spacing=10)
 
     # Grafica del historial
-    grafica = caja("Gráfica del historial", dibujar_graficas(), expand=3)
+    graf = dibujar_graficas()
+    grafica = caja("Gráfica del historial", graf, expand=3)
 
     # Tabla de lecturas
-    lecturas = caja("Lecturas registradas", tabla(aj.COLUMNAS_HISTORIAL), expand=1)
+    tabla_h = tabla(aj.COLUMNAS_HISTORIAL)
+    lecturas = caja("Lecturas registradas", tabla_h, expand=1)
+
+    ui.update(hist_var=dd_var, hist_rango=dd_rango, hist_graf=graf,
+              hist_tabla=tabla_h.controls[0],
+              hist_min=v_min, hist_max=v_max, hist_prom=v_prom)
 
     return ft.Column(
         controls=[filtros, resumen, grafica, lecturas],

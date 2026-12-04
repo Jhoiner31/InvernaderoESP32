@@ -1,9 +1,7 @@
 from funciones import *
-from componentes import TarjetaSensor
+import controlador
 
 colores = aj.COLORES
-sensores = aj.SENSORES
-actuadores = aj.ACTUADORES
 
 def main(page: ft.Page):
     page.title = "Invernadero inteligente - Panel de control"
@@ -15,19 +13,6 @@ def main(page: ft.Page):
     page.window.height = 820
     page.window.min_width = 1100
     page.window.min_height = 760
-
-    # Tarjetas de sensores
-    tarjetas = {}
-
-    for clave, titulo, unidad, maximo, decimales, estado in sensores:
-        tarjetas[clave] = TarjetaSensor(
-            titulo=titulo,
-            unidad=unidad,
-            maximo=maximo,
-            decimales=decimales,
-            estado=estado,
-            expand=True,
-        )
 
     pestanas = ft.Tabs(
         length=2,
@@ -56,5 +41,8 @@ def main(page: ft.Page):
             expand=True,
         )
     )
+
+    # Con la interfaz ya en pantalla, conectar con el ESP32 por MQTT
+    controlador.iniciar(page)
 
 ft.run(main)

@@ -43,13 +43,13 @@ class TarjetaSensor(ft.Container):
         self.lbl_valor.value = f"{nuevo:.{self.decimales}f} {self.unidad}"
         self.barra.value = max(0, min(1, nuevo / self.maximo))
         self.barra.color = color
+        self.indicador_estd.value = texto_estado[estado]   # Normal / Precaución / Crítico
         self.indicador_estd.color = color
         self.franja_sup.bgcolor = color
 
         self.update()
 
 def dropdown(titulo ,opciones, ancho):
-    """Menu desplegable con la primera opcion seleccionada."""
     return ft.Dropdown(
         label=titulo,
         value=opciones[0],
@@ -77,28 +77,22 @@ def caja(titulo, contenido, expand=False):
         expand = expand,
     )
 
-def dibujar_graficas():
-    N_PUNTOS = 20
-    COLORES = [ft.Colors.BLUE, ft.Colors.RED, ft.Colors.GREEN, ft.Colors.ORANGE]
-    sensores = aj.VARIABLES
+def dibujar_graficas(n_puntos=20):
+    """Grafica con UNA serie; el controlador cambia sus puntos, ejes y titulo."""
+    serie = fch.LineChartData(
+        points=[fch.LineChartDataPoint(0, 0)],
+        color=ft.Colors.BLUE,
+        stroke_width=3,
+        curved=False,
+    )
 
-    series = [
-        fch.LineChartData(
-            points=[fch.LineChartDataPoint(x, 0) for x in range(N_PUNTOS)],
-            color=COLORES[i],
-            stroke_width=3,
-            curved=True,
-        )
-        for i in range(len(sensores))
-    ]
-
-    graficas = fch.LineChart(
-        data_series=series,
-        min_x=0, max_x=N_PUNTOS - 1,
+    return fch.LineChart(
+        data_series=[serie],
+        min_x=0, max_x=n_puntos - 1,
         min_y=0, max_y=100,
         expand=True,
         left_axis=fch.ChartAxis(
-            title=ft.Text("Temperatura (C)", color=colores["tenue"]),
+            title=ft.Text("Temperatura (°C)", color=colores["tenue"]),
             title_size=30,
             label_size=40,
             label_spacing=10
@@ -120,7 +114,6 @@ def dibujar_graficas():
             width=1
         ),
     )
-    return graficas
 
 def tabla(columnas):
     data_table = ft.DataTable(
